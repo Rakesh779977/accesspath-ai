@@ -108,20 +108,31 @@ ACCESSPATH_NETWORK_PATH=app/data/local_network.json
 
 The imported network is a **starting point only**. OpenStreetMap tags are incomplete and are not a guarantee of wheelchair accessibility. Field verification and user testing are mandatory before any real-world use. OSM data is available under the Open Database License; preserve attribution when redistributing maps or derived databases. See `docs/data-and-attribution.md`.
 
-## Push to GitHub
+## Contributing
 
-The repository is already published at `https://github.com/Rakesh779977/accesspath-ai`. For a new clone, use `git clone https://github.com/Rakesh779977/accesspath-ai.git` instead of initializing another repository. To push your local branch, open PowerShell in the `accesspath-ai` folder:
+Clone the existing repository:
 
 ```powershell
-git init
-git add .
-git commit -m "chore: initialize AccessPath AI"
-git branch -M main
-git remote add origin https://github.com/Rakesh779977/accesspath-ai.git
-git push -u origin main
+git clone https://github.com/Rakesh779977/accesspath-ai.git
+cd accesspath-ai
+git switch -c feature/my-change
 ```
 
-Create the empty GitHub repository first. Do not add a generated `.env` file or API keys to Git.
+After making changes, run the backend tests and frontend build, then push your branch:
+
+```powershell
+cd backend
+python -m pytest -q
+cd ../frontend
+npm ci
+npm run build
+cd ..
+git add .
+git commit -m "feat: describe your change"
+git push -u origin feature/my-change
+```
+
+Open a pull request against `main`. Do not commit a generated `.env` file or API keys.
 
 ## API overview
 
@@ -141,7 +152,7 @@ Interactive API documentation is available at `/docs`.
 
 ## Review a report (operator-only)
 
-Set a long random `ADMIN_API_KEY` in the root `.env`. Then send a review request from an authenticated operator tool or API client:
+Set a long random `ADMIN_API_KEY` in the root `.env`. Verified temporary reports influence routing for 72 hours after review by default; configure `VERIFIED_REPORT_MAX_AGE_HOURS` for a different freshness window and re-check reports in the field before re-verifying them. Then send a review request from an authenticated operator tool or API client:
 
 ```bash
 curl -X POST http://localhost:8000/api/reports/1/review \
@@ -163,7 +174,7 @@ The route planner uses Dijkstra's algorithm with profile-specific edge costs and
 - curb ramps, tactile paving, lighting and crossings;
 - verified reports of blocked paths or elevator outages.
 
-Missing attributes are treated as **unknown** and add uncertainty/cost. They are not upgraded to verified accessibility. The route response includes warnings and profile-specific mapped-attribute coverage; this is not a confidence score or a probability that a route is safe. For geographic networks, the planner can generate bearing-based route descriptions. Browser speech synthesis reads the description once; GPS tracking, off-route detection and continuous turn-by-turn guidance are not implemented.
+Missing attributes are treated as **unknown** and add uncertainty/cost. They are not upgraded to verified accessibility. Only verified reports reviewed within `VERIFIED_REPORT_MAX_AGE_HOURS` are used by route planning. The default is 72 hours so temporary reports are not treated as permanent barriers. The route response includes warnings and profile-specific mapped-attribute coverage; this is not a confidence score or a probability that a route is safe. For geographic networks, the planner can generate bearing-based route descriptions. Browser speech synthesis reads the description once; GPS tracking, off-route detection and continuous turn-by-turn guidance are not implemented.
 
 ## Project structure
 
