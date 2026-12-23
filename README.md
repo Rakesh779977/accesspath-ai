@@ -16,7 +16,8 @@ AccessPath AI is a research-oriented starter for a navigation system that helps 
 - Browser text-to-speech for reading the planned route instructions once; it is not continuous turn-by-turn navigation.
 - Community barrier reports with a pending/verified/rejected review lifecycle, plus a basic operator review panel when `ADMIN_API_KEY` is configured.
 - Optional Gemini multimodal image analysis to identify *possible* barriers in an uploaded photo. The user must review the result before submitting a report.
-- An OpenStreetMap pedestrian-network importer to create a starting graph for a selected area.
+- An OpenStreetMap importer for pedestrian paths and public destinations such as healthcare, toilets, education, transport, leisure and shopping.
+- Search/filter controls for imported destinations, with an approximate connection to a nearby path node when available.
 - Tests for routing constraints and API behavior, Docker Compose, and GitHub Actions CI.
 
 ## Architecture
@@ -93,7 +94,7 @@ Docker Compose uses PostgreSQL. Local non-Docker development defaults to SQLite.
 
 ## OSM pedestrian network import
 
-The repository contains a script that downloads pedestrian-access ways from the OpenStreetMap Overpass API and converts them into the JSON graph used by the route planner.
+The repository contains a script that downloads pedestrian-access ways and public destination features (nodes, ways and relations) from the OpenStreetMap Overpass API. It converts the paths into a JSON graph and retains supported public places as a separate destination catalogue.
 
 ```powershell
 cd accesspath-ai\backend
@@ -105,6 +106,8 @@ The bounding box above is only an example. Choose a small area you are authorize
 ```env
 ACCESSPATH_NETWORK_PATH=app/data/local_network.json
 ```
+
+The importer classifies a limited set of public destinations (healthcare, toilets, education, community, food/drink, public transport, visitor destinations, leisure and shopping). `GET /api/places` searches the locally imported catalogue; it does not perform live geocoding. A place is selectable for route planning only when the importer finds a graph node within 120 m. This nearest-node connector is approximate and does not verify a building entrance, crossing, footpath connection or accessible doorway. Places without a connector remain searchable through the API when `linked_only=false`, but cannot be used as route destinations.
 
 The imported network is a **starting point only**. OpenStreetMap tags are incomplete and are not a guarantee of wheelchair accessibility. Field verification and user testing are mandatory before any real-world use. OSM data is available under the Open Database License; preserve attribution when redistributing maps or derived databases. See `docs/data-and-attribution.md`.
 
@@ -142,6 +145,7 @@ Open a pull request against `main`. Do not commit a generated `.env` file or API
 | GET | `/api/meta` | Capabilities and demo-data warning |
 | GET | `/api/network` | Current network nodes and edges |
 | GET | `/api/network/nearest` | Snap an explicitly shared location to a nearby node in an imported geographic graph |
+| GET | `/api/places` | Search imported destinations by name/category (`linked_only=false` includes unlinked places) |
 | POST | `/api/routes/plan` | Compute an accessible route |
 | GET | `/api/reports` | List recent obstacle reports |
 | POST | `/api/reports` | Submit a pending obstacle report |
@@ -198,6 +202,7 @@ This is a strong foundation, not a production-certified accessibility navigation
 
 1. Add authentication, role-based access control, report abuse protection and privacy controls.
 2. Add verified, timestamped accessibility surveys and data provenance.
+3. Replace approximate destination-to-node connectors with surveyed entrance/footpath connections and entrance-aware routing.
 3. Replace nearest-node snapping with robust geospatial map matching, route geometry, off-route detection and continuous turn-by-turn guidance.
 4. Add user testing with wheelchair users and people with visual impairments.
 5. Add monitoring, rate limiting, backups, database migrations, expiring/staleness-aware hazard verification and a formal safety review.
