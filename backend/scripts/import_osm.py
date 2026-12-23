@@ -42,10 +42,10 @@ def build_graph(elements: list[dict]) -> dict:
     for way in ways:
         tags = way.get("tags", {})
         highway = tags.get("highway", "")
-        if tags.get("foot") == "no" or tags.get("access") == "no":
+        if tags.get("foot") in {"no", "private"} or tags.get("access") in {"no", "private"}:
             continue
         refs = [str(ref) for ref in way.get("nodes", [])]
-        for left, right in zip(refs, refs[1:]):
+        for left, right in zip(refs, refs[1:], strict=False):
             if left not in nodes or right not in nodes:
                 continue
             source, target = nodes[left], nodes[right]
@@ -63,6 +63,7 @@ def build_graph(elements: list[dict]) -> dict:
                 "curb_ramp": tags.get("kerb") in {"lowered", "flush"} if tags.get("kerb") else None,
                 "crossing": tags.get("crossing"),
                 "elevator": tags.get("elevator") == "yes" or highway == "elevator",
+                "oneway_foot": tags.get("oneway:foot"),
                 "name": tags.get("name"),
             }
             edge_id = f"way{way['id']}_{left}_{right}"
