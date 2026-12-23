@@ -28,6 +28,7 @@ export function NetworkMap({ network, route, selectedEdge, onSelectEdge }: Props
         <div className="map-legend" aria-label="Map legend">
           <span><i className="legend-dot route-dot" /> Recommended route</span>
           <span><i className="legend-dot node-dot" /> Path junction</span>
+          <span><i className="legend-dot place-dot" /> Mapped destination</span>
           <span><i className="legend-line" /> Other mapped path</span>
         </div>
         <MapContainer center={center} zoom={zoom} scrollWheelZoom className="geo-map">
@@ -46,6 +47,16 @@ export function NetworkMap({ network, route, selectedEdge, onSelectEdge }: Props
           {network.nodes.map((node) => (
             <CircleMarker key={node.id} center={[node.lat!, node.lon!]} radius={5} pathOptions={{ color: '#10202d', fillColor: route?.node_ids.includes(node.id) ? '#7de0c1' : '#d6e2ec', fillOpacity: 1 }}>
               <Tooltip>{node.name}</Tooltip>
+            </CircleMarker>
+          ))}
+          {(network.places ?? []).filter((place) => place.route_node_id).map((place) => (
+            <CircleMarker
+              key={place.id}
+              center={[place.lat, place.lon]}
+              radius={8}
+              pathOptions={{ color: '#10202d', fillColor: '#f0bd72', fillOpacity: 1, weight: 2 }}
+            >
+              <Tooltip>{place.name} · {place.category.replaceAll('_', ' ')}</Tooltip>
             </CircleMarker>
           ))}
         </MapContainer>
