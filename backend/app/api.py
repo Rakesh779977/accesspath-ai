@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hmac
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile
 from sqlalchemy import select
@@ -99,8 +99,15 @@ def create_route(request: RouteRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=f"Could not load route network: {exc}") from exc
 
     known_edge_ids = {edge["id"] for edge in payload["edges"]}
+    report_cutoff = datetime.now(timezone.utc) - timedelta(
+        hours=max(1, settings.verified_report_max_age_hours)
+    )
     verified_reports = db.scalars(
-        select(ObstacleReport).where(ObstacleReport.status == "verified")
+        select(ObstacleReport).where(
+            ObstacleReport.status == "verified",
+            ObstacleReport.reviewed_at.is_not(None),
+            ObstacleReport.reviewed_at >= report_cutoff,
+        )
     ).all()
     edges_by_id = {edge["id"]: edge for edge in payload["edges"]}
     blocked_edge_ids = set()
