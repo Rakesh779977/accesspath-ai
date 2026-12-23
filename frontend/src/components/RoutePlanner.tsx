@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { NetworkData, Profile, RouteResult } from '../types'
+import type { NetworkData, PlaceCategory, Profile, RouteResult } from '../types'
 
 interface Props {
   network: NetworkData
@@ -28,10 +28,28 @@ export function RoutePlanner(props: Props) {
     loading, route, error, locating, locationMessage,
   } = props
   const [speechStatus, setSpeechStatus] = useState('')
+  const [destinationSearch, setDestinationSearch] = useState('')
+  const [destinationCategory, setDestinationCategory] = useState<PlaceCategory | 'all'>('all')
+  const [selectedPlaceId, setSelectedPlaceId] = useState('')
+
+  const places = network.places ?? []
+  const visiblePlaces = places
+    .filter((place) => destinationCategory === 'all' || place.category === destinationCategory)
+    .filter((place) => {
+      const query = destinationSearch.trim().toLocaleLowerCase()
+      return !query || `${place.name} ${place.category} ${place.subtype}`.toLocaleLowerCase().includes(query)
+    })
+    .slice(0, 100)
 
   const hasGeographicNetwork = network.nodes.length > 0 && network.nodes.every(
     (node) => typeof node.lat === 'number' && typeof node.lon === 'number',
   )
+
+  useEffect(() => {
+    if (selectedPlaceId && !places.some((place) => place.id === selectedPlaceId && place.route_node_id === destination)) {
+      setSelectedPlaceId('')
+    }
+  }, [destination, selectedPlaceId, places])
 
   useEffect(() => () => {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
@@ -73,11 +91,47 @@ export function RoutePlanner(props: Props) {
             {network.nodes.map((node) => <option key={node.id} value={node.id}>{node.name}</option>)}
           </select>
         </label>
-        <label>Destination
-          <select value={destination} onChange={(event) => props.onDestination(event.target.value)}>
-            {network.nodes.map((node) => <option key={node.id} value={node.id}>{node.name}</option>)}
+        <label>Find a destination
+          <input
+            type="search"
+            value={destinationSearch}
+            onChange={(event) => setDestinationSearch(event.target.value)}
+            placeholder="Search hospitals, clinics, toilets…"
+            aria-label="Search mapped destinations"
+          />
+        </label>
+        <label>Destination category
+          <select value={destinationCategory} onChange={(event) => setDestinationCategory(event.target.value as PlaceCategory | 'all')}>
+            <option value="all">All categories</option>
+            <option value="healthcare">Healthcare</option>
+            <option value="toilets">Public toilets</option>
+            <option value="transport">Public transport</option>
+            <option value="education">Education</option>
+            <option value="community">Community</option>
+            <option value="food_drink">Food and drink</option>
+            <option value="visitor_destination">Visitor destinations</option>
+            <option value="leisure">Leisure</option>
+            <option value="shopping">Shopping</option>
           </select>
         </label>
+        <label className="full-field">Mapped destination
+          <select
+            value={selectedPlaceId}
+            onChange={(event) => {
+              const place = places.find((candidate) => candidate.id === event.target.value)
+              setSelectedPlaceId(event.target.value)
+              if (place?.route_node_id) props.onDestination(place.route_node_id)
+            }}
+          >
+            <option value="">Select an imported place</option>
+            {visiblePlaces.map((place) => (
+              <option key={place.id} value={place.id} disabled={!place.route_node_id}>
+                {place.name} · {place.category.replaceAll('_', ' ')}{place.route_node_id ? '' : ' · not linked to path network'}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <label className="full-field">Navigation profile
           <select value={profile} onChange={(event) => props.onProfile(event.target.value as Profile)}>
             <option value="wheelchair">Wheelchair user — prioritize step-free routes</option>
@@ -87,6 +141,28 @@ export function RoutePlanner(props: Props) {
           </select>
         </label>
       </div>
+      {places.length > 0 ? (
+        <p className="tiny-note destination-hint">
+          {visiblePlaces.length} of {places.length} imported places shown. {places.filter((place) => place.route_node_id).length} have an approximate graph connection.
+          Place connections use a nearest path node within {places[0]?.connection_limit_m ?? 120} m; they are not verified entrances.
+        </p>
+      ) : (
+        <p className="tiny-note destination-hint">No imported places are available in this network. Import a small OSM area to enable destination search. The synthetic demo network only supports its sample nodes.</p>
+      )}
+      <details className="manual-destination">
+        <summary>Choose a graph node manually</summary>
+        <label>Graph destination
+          <select
+            value={destination}
+            onChange={(event) => {
+              setSelectedPlaceId('')
+              props.onDestination(event.target.value)
+            }}
+          >
+            {network.nodes.map((node) => <option key={node.id} value={node.id}>{node.name}</option>)}
+          </select>
+        </label>
+      </details>
       {hasGeographicNetwork && (
         <div className="location-control">
           <button className="location-button" type="button" onClick={props.onUseCurrentLocation} disabled={locating}>

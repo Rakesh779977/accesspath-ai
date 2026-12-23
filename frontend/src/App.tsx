@@ -138,7 +138,9 @@ export default function App() {
             <RoutePlanner
               network={network} origin={origin} destination={destination} profile={profile}
               avoidUnlit={avoidUnlit} strictUnknown={strictUnknown} loading={planning} route={route} error={error}
-              onOrigin={setOrigin} onDestination={setDestination} onProfile={setProfile}
+              onOrigin={(value) => { setOrigin(value); setRoute(null) }}
+              onDestination={(value) => { setDestination(value); setRoute(null) }}
+              onProfile={setProfile}
               onAvoidUnlit={setAvoidUnlit} onStrictUnknown={setStrictUnknown} onPlan={() => void plan()}
               onUseCurrentLocation={useCurrentLocation} locating={locating} locationMessage={locationMessage}
             />

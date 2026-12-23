@@ -62,3 +62,58 @@ def test_partial_geographic_coordinates_are_rejected():
         assert "both latitude and longitude" in str(exc)
     else:
         raise AssertionError("Expected incomplete geographic coordinates to be rejected")
+
+
+def test_valid_network_with_imported_places_passes_validation():
+    payload = {
+        "metadata": {},
+        "warnings": [],
+        "nodes": [{"id": "a", "lat": 17.0, "lon": 78.0}],
+        "edges": [],
+        "places": [
+            {
+                "id": "osm:node:1",
+                "name": "Clinic",
+                "category": "healthcare",
+                "subtype": "clinic",
+                "lat": 17.0001,
+                "lon": 78.0001,
+                "route_node_id": "a",
+                "connection_distance_m": 15.2,
+                "connection_limit_m": 120.0,
+                "location_kind": "point",
+                "tags": {"wheelchair": "yes"},
+            }
+        ],
+    }
+    assert _validate_network(payload) is payload
+
+
+def test_place_with_unknown_route_node_is_rejected():
+    payload = {
+        "metadata": {},
+        "nodes": [{"id": "a"}],
+        "edges": [],
+        "places": [
+            {
+                "id": "clinic",
+                "name": "Clinic",
+                "category": "healthcare",
+                "subtype": "clinic",
+                "lat": 17.0,
+                "lon": 78.0,
+                "route_node_id": "missing",
+                "connection_distance_m": 15,
+                "connection_limit_m": 120,
+                "location_kind": "point",
+                "tags": {},
+            }
+        ],
+    }
+    try:
+        _validate_network(payload)
+    except ValueError as exc:
+        assert "unknown route node" in str(exc)
+    else:
+        raise AssertionError("Expected unknown place route node to be rejected")
+

@@ -18,11 +18,30 @@ export interface NetworkEdge {
   tags: Record<string, unknown>
 }
 
+export type PlaceCategory =
+  | 'healthcare' | 'toilets' | 'education' | 'community' | 'food_drink'
+  | 'transport' | 'visitor_destination' | 'leisure' | 'shopping'
+
+export interface Place {
+  id: string
+  name: string
+  category: PlaceCategory
+  subtype: string
+  lat: number
+  lon: number
+  route_node_id: string | null
+  connection_distance_m: number
+  connection_limit_m: number
+  location_kind: 'point' | 'mapped_area_centroid'
+  tags: Record<string, string>
+}
+
 export interface NetworkData {
   metadata: { name: string; synthetic?: boolean; [key: string]: unknown }
   warnings: string[]
   nodes: NetworkNode[]
   edges: NetworkEdge[]
+  places?: Place[]
 }
 
 export interface RouteResult {

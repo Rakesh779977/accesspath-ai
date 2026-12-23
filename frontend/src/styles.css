@@ -131,3 +131,22 @@ footer { min-height: 90px; border-top: 1px solid #1e2d3d; display: flex; align-i
   .moderation-item { flex-direction: column; }
   .moderation-actions { justify-content: flex-start; }
 }
+
+
+/* Imported destination discovery */
+.form-grid input[type="search"] {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #31465b;
+  border-radius: 8px;
+  background: #0c1724;
+  color: #e6edf5;
+  padding: 11px 12px;
+  outline: none;
+  font-size: 12px;
+}
+.form-grid input[type="search"]:focus { border-color: #7de0c1; }
+.destination-hint { margin: -2px 0 13px; line-height: 1.55; }
+.manual-destination { margin: 0 0 14px; padding: 9px 11px; border: 1px solid #293e50; border-radius: 8px; background: #0d1926; }
+.manual-destination label { margin: 12px 0 0; }
+.place-dot { background: #f0bd72; }

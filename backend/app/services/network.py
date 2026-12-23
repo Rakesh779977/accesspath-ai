@@ -58,6 +58,58 @@ def _validate_network(payload: dict) -> dict:
         if not isinstance(edge.get("tags", {}), dict):
             raise ValueError(f"Edge {edge_id} tags must be an object")
 
+    places = payload.get("places", [])
+    if not isinstance(places, list):
+        raise ValueError("Network places must be an array")
+    place_ids: set[str] = set()
+    allowed_categories = {
+        "healthcare", "toilets", "education", "community", "food_drink",
+        "transport", "visitor_destination", "leisure", "shopping",
+    }
+    for place in places:
+        if not isinstance(place, dict):
+            raise ValueError("Every network place must be an object")
+        place_id = place.get("id")
+        if not isinstance(place_id, str) or not place_id.strip():
+            raise ValueError("Every network place must have a non-empty string ID")
+        if place_id in place_ids:
+            raise ValueError(f"Network contains duplicate place ID: {place_id}")
+        place_ids.add(place_id)
+        if not isinstance(place.get("name"), str) or not place["name"].strip():
+            raise ValueError(f"Place {place_id} must have a non-empty name")
+        category = place.get("category")
+        if not isinstance(category, str) or category not in allowed_categories:
+            raise ValueError(f"Place {place_id} has an unsupported category")
+        if not isinstance(place.get("subtype"), str) or not place["subtype"].strip():
+            raise ValueError(f"Place {place_id} must have a subtype")
+        for coordinate, lower, upper in (("lat", -90, 90), ("lon", -180, 180)):
+            value = place.get(coordinate)
+            if (
+                not isinstance(value, (int, float))
+                or isinstance(value, bool)
+                or not math.isfinite(value)
+                or not lower <= value <= upper
+            ):
+                raise ValueError(f"Place {place_id} has an invalid {coordinate} coordinate")
+        route_node_id = place.get("route_node_id")
+        if route_node_id is not None and (
+            not isinstance(route_node_id, str) or route_node_id not in node_ids
+        ):
+            raise ValueError(f"Place {place_id} references an unknown route node")
+        for field, allow_zero in (("connection_distance_m", True), ("connection_limit_m", False)):
+            value = place.get(field)
+            if (
+                not isinstance(value, (int, float))
+                or isinstance(value, bool)
+                or not math.isfinite(value)
+                or (value < 0 if allow_zero else value <= 0)
+            ):
+                raise ValueError(f"Place {place_id} has an invalid {field}")
+        if place.get("location_kind") not in {"point", "mapped_area_centroid"}:
+            raise ValueError(f"Place {place_id} has an invalid location_kind")
+        if not isinstance(place.get("tags", {}), dict):
+            raise ValueError(f"Place {place_id} tags must be an object")
+
     return payload
 
 
