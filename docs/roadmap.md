@@ -15,16 +15,18 @@
 - [ ] Import OSM graph with spatial indexing and robust pedestrian connectivity
 - [x] Render imported geographic networks on an OpenStreetMap / Leaflet map
 - [ ] Add GeoJSON/MapLibre route geometry and full turn-by-turn geometry
-- [ ] Add snapping of origin/destination to the pedestrian graph
-- [ ] Add one-way pedestrian restrictions, crossings, barriers, kerbs, width and surface tags
+- [x] Add bounded nearest-node snapping for an explicitly shared current location (prototype; not map matching)
+- [x] Respect `oneway:foot` during OSM import and route planning
+- [ ] Expand pedestrian-network interpretation for crossings, kerbs, width, sidewalks and access restrictions
 - [ ] Add edge provenance, source timestamp and verification status
 - [ ] Add elevation data and grade profiles where trustworthy
 
 ## Milestone 2 — Personal navigation experience
 
 - [ ] Mobile-first PWA and optional native mobile client
-- [ ] Explicit, opt-in location permission
-- [ ] Screen-reader-first controls, large targets, voice guidance and haptic cues
+- [x] Explicit, opt-in browser location permission for nearest-node snapping
+- [x] One-shot browser text-to-speech for generated route descriptions
+- [ ] Screen-reader-first controls, large targets, continuous voice guidance and haptic cues
 - [ ] Off-route detection and safe rerouting
 - [ ] Offline route cache and emergency fallback guidance
 - [ ] User-defined preferences without unnecessary storage of disability data
@@ -32,7 +34,8 @@
 ## Milestone 3 — Trustworthy AI and data operations
 
 - [ ] Vision evaluation dataset with consented / licensed images
-- [ ] Human-in-the-loop report review queue and admin roles
+- [x] Basic human-in-the-loop report review queue using a shared operator API key
+- [ ] Replace shared-key review with authenticated users and role-based admin permissions
 - [ ] Duplicate report clustering and confidence calibration
 - [ ] Report abuse controls, image moderation and audit log
 - [ ] Evidence provenance, last-verified date and reviewer identity
