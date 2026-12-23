@@ -30,10 +30,11 @@ POI_TAGS = {
     "amenity": {
         "hospital", "clinic", "doctors", "dentist", "pharmacy", "toilets",
         "school", "college", "university", "library", "community_centre",
-        "social_facility", "cafe", "restaurant", "food_court",
+        "social_facility", "cafe", "restaurant", "food_court", "bus_station",
     },
     "healthcare": {"hospital", "clinic", "doctor", "dentist", "pharmacy"},
-    "public_transport": {"station", "platform", "stop_area"},
+    "public_transport": {"station", "platform", "stop_area", "stop_position"},
+    "highway": {"bus_stop"},
     "railway": {"station", "halt"},
     "tourism": {"hotel", "hostel", "museum", "attraction", "information"},
     "leisure": {"park", "sports_centre"},
@@ -65,7 +66,7 @@ def parse_width(value: Any) -> float | None:
 
 
 def _classify_place(tags: dict[str, Any]) -> tuple[str, str] | None:
-    for key in ("amenity", "healthcare", "public_transport", "railway", "tourism", "leisure", "shop"):
+    for key in ("amenity", "healthcare", "public_transport", "railway", "highway", "tourism", "leisure", "shop"):
         value = tags.get(key)
         if value in POI_TAGS.get(key, set()):
             if key == "amenity":
@@ -73,6 +74,8 @@ def _classify_place(tags: dict[str, Any]) -> tuple[str, str] | None:
                     return "healthcare", str(value)
                 if value == "toilets":
                     return "toilets", "public_toilets"
+                if value == "bus_station":
+                    return "transport", "bus_station"
                 if value in {"school", "college", "university"}:
                     return "education", str(value)
                 if value in {"library", "community_centre", "social_facility"}:
@@ -82,6 +85,7 @@ def _classify_place(tags: dict[str, Any]) -> tuple[str, str] | None:
                 "healthcare": "healthcare",
                 "public_transport": "transport",
                 "railway": "transport",
+                "highway": "transport",
                 "tourism": "visitor_destination",
                 "leisure": "leisure",
                 "shop": "shopping",
@@ -137,10 +141,10 @@ def _build_places(
             path_nodes,
             key=lambda node: haversine_m(point, {"lat": node["lat"], "lon": node["lon"]}),
         )
-        connector_distance = round(
-            haversine_m(point, {"lat": closest["lat"], "lon": closest["lon"]}),
-            1,
+        exact_connector_distance = haversine_m(
+            point, {"lat": closest["lat"], "lon": closest["lon"]}
         )
+        connector_distance = round(exact_connector_distance, 1)
         display_name = (
             tags.get("name")
             or tags.get("brand")
@@ -168,7 +172,7 @@ def _build_places(
                 "subtype": subtype,
                 "lat": point["lat"],
                 "lon": point["lon"],
-                "route_node_id": closest["id"] if connector_distance <= MAX_PLACE_CONNECTOR_M else None,
+                "route_node_id": closest["id"] if exact_connector_distance <= MAX_PLACE_CONNECTOR_M else None,
                 "connection_distance_m": connector_distance,
                 "connection_limit_m": MAX_PLACE_CONNECTOR_M,
                 "location_kind": "point" if element_type == "node" else "mapped_area_centroid",
@@ -286,9 +290,10 @@ def main() -> None:
     [out:json][timeout:60];
     (
       way["highway"~"footway|pedestrian|path|steps|living_street|corridor"]{bbox};
-      nwr["amenity"~"hospital|clinic|doctors|dentist|pharmacy|toilets|school|college|university|library|community_centre|social_facility|cafe|restaurant|food_court"]{bbox};
+      nwr["amenity"~"hospital|clinic|doctors|dentist|pharmacy|toilets|school|college|university|library|community_centre|social_facility|cafe|restaurant|food_court|bus_station"]{bbox};
       nwr["healthcare"~"hospital|clinic|doctor|dentist|pharmacy"]{bbox};
-      nwr["public_transport"~"station|platform|stop_area"]{bbox};
+      nwr["public_transport"~"station|platform|stop_area|stop_position"]{bbox};
+      node["highway"="bus_stop"]{bbox};
       nwr["railway"~"station|halt"]{bbox};
       nwr["tourism"~"hotel|hostel|museum|attraction|information"]{bbox};
       nwr["leisure"~"park|sports_centre"]{bbox};
