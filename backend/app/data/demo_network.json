@@ -1,0 +1,315 @@
+{
+  "metadata": {
+    "name": "AccessPath Synthetic Campus Network",
+    "version": 1,
+    "synthetic": true,
+    "coordinate_system": "local_schematic",
+    "attribution": "Synthetic sample data created for AccessPath AI. Not a real surveyed map."
+  },
+  "warnings": [
+    "Accessibility attributes are illustrative. This network has not been surveyed."
+  ],
+  "nodes": [
+    {
+      "id": "gate",
+      "name": "Transit Gate",
+      "x": 70,
+      "y": 245,
+      "tags": {
+        "node_type": "entrance"
+      }
+    },
+    {
+      "id": "library",
+      "name": "Library Entrance",
+      "x": 225,
+      "y": 130,
+      "tags": {
+        "node_type": "building"
+      }
+    },
+    {
+      "id": "courtyard",
+      "name": "Central Courtyard",
+      "x": 245,
+      "y": 295,
+      "tags": {
+        "node_type": "plaza"
+      }
+    },
+    {
+      "id": "science",
+      "name": "Science Block",
+      "x": 435,
+      "y": 110,
+      "tags": {
+        "node_type": "building"
+      }
+    },
+    {
+      "id": "cafeteria",
+      "name": "Cafeteria",
+      "x": 455,
+      "y": 300,
+      "tags": {
+        "node_type": "building"
+      }
+    },
+    {
+      "id": "admin",
+      "name": "Administration",
+      "x": 620,
+      "y": 90,
+      "tags": {
+        "node_type": "building"
+      }
+    },
+    {
+      "id": "auditorium",
+      "name": "Auditorium",
+      "x": 645,
+      "y": 250,
+      "tags": {
+        "node_type": "building"
+      }
+    },
+    {
+      "id": "sports",
+      "name": "Sports Centre",
+      "x": 800,
+      "y": 315,
+      "tags": {
+        "node_type": "building"
+      }
+    },
+    {
+      "id": "north",
+      "name": "North Entrance",
+      "x": 805,
+      "y": 85,
+      "tags": {
+        "node_type": "entrance"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_gate_library",
+      "source": "gate",
+      "target": "library",
+      "length_m": 125,
+      "tags": {
+        "surface": "concrete",
+        "wheelchair": "yes",
+        "curb_ramp": "yes",
+        "lit": "yes",
+        "tactile_paving": "yes",
+        "width_m": 1.8,
+        "incline_pct": 2,
+        "name": "Library Walk"
+      }
+    },
+    {
+      "id": "e_gate_court",
+      "source": "gate",
+      "target": "courtyard",
+      "length_m": 155,
+      "tags": {
+        "surface": "paving_stones",
+        "wheelchair": "yes",
+        "curb_ramp": "yes",
+        "lit": "yes",
+        "tactile_paving": "no",
+        "width_m": 2.2,
+        "incline_pct": 3,
+        "name": "South Walk"
+      }
+    },
+    {
+      "id": "e_library_court",
+      "source": "library",
+      "target": "courtyard",
+      "length_m": 115,
+      "tags": {
+        "surface": "concrete",
+        "wheelchair": "yes",
+        "curb_ramp": "yes",
+        "lit": "yes",
+        "tactile_paving": "yes",
+        "width_m": 1.6,
+        "incline_pct": 1,
+        "name": "Library Connector"
+      }
+    },
+    {
+      "id": "e_library_science",
+      "source": "library",
+      "target": "science",
+      "length_m": 105,
+      "tags": {
+        "surface": "concrete",
+        "steps": true,
+        "wheelchair": "no",
+        "lit": "yes",
+        "tactile_paving": "no",
+        "width_m": 1.4,
+        "name": "East Steps"
+      }
+    },
+    {
+      "id": "e_court_science",
+      "source": "courtyard",
+      "target": "science",
+      "length_m": 190,
+      "tags": {
+        "surface": "concrete",
+        "wheelchair": "yes",
+        "curb_ramp": "yes",
+        "lit": "yes",
+        "tactile_paving": "yes",
+        "width_m": 1.7,
+        "incline_pct": 4,
+        "name": "Accessible Science Ramp"
+      }
+    },
+    {
+      "id": "e_court_cafe",
+      "source": "courtyard",
+      "target": "cafeteria",
+      "length_m": 145,
+      "tags": {
+        "surface": "concrete",
+        "wheelchair": "yes",
+        "curb_ramp": "yes",
+        "lit": "yes",
+        "tactile_paving": "yes",
+        "width_m": 2,
+        "incline_pct": 2,
+        "name": "Cafeteria Path"
+      }
+    },
+    {
+      "id": "e_science_admin",
+      "source": "science",
+      "target": "admin",
+      "length_m": 115,
+      "tags": {
+        "surface": "concrete",
+        "wheelchair": "yes",
+        "curb_ramp": "yes",
+        "lit": "yes",
+        "tactile_paving": "yes",
+        "width_m": 1.7,
+        "incline_pct": 2,
+        "name": "North Walk"
+      }
+    },
+    {
+      "id": "e_science_cafe",
+      "source": "science",
+      "target": "cafeteria",
+      "length_m": 130,
+      "tags": {
+        "surface": "concrete",
+        "steps": true,
+        "wheelchair": "no",
+        "lit": "yes",
+        "width_m": 1.2,
+        "name": "Short Stair Link"
+      }
+    },
+    {
+      "id": "e_cafe_auditorium",
+      "source": "cafeteria",
+      "target": "auditorium",
+      "length_m": 155,
+      "tags": {
+        "surface": "concrete",
+        "wheelchair": "yes",
+        "curb_ramp": "yes",
+        "lit": "yes",
+        "tactile_paving": "yes",
+        "width_m": 2,
+        "incline_pct": 3,
+        "name": "Auditorium Walk"
+      }
+    },
+    {
+      "id": "e_admin_auditorium",
+      "source": "admin",
+      "target": "auditorium",
+      "length_m": 155,
+      "tags": {
+        "surface": "concrete",
+        "wheelchair": "yes",
+        "curb_ramp": "yes",
+        "lit": "yes",
+        "tactile_paving": "no",
+        "width_m": 1.6,
+        "incline_pct": 2,
+        "name": "Admin Connector"
+      }
+    },
+    {
+      "id": "e_auditorium_sports",
+      "source": "auditorium",
+      "target": "sports",
+      "length_m": 145,
+      "tags": {
+        "surface": "concrete",
+        "wheelchair": "yes",
+        "curb_ramp": "yes",
+        "lit": "yes",
+        "tactile_paving": "yes",
+        "width_m": 2.1,
+        "incline_pct": 2,
+        "name": "Sports Walk"
+      }
+    },
+    {
+      "id": "e_auditorium_north",
+      "source": "auditorium",
+      "target": "north",
+      "length_m": 125,
+      "tags": {
+        "surface": "concrete",
+        "steps": true,
+        "wheelchair": "no",
+        "lit": "no",
+        "width_m": 1.3,
+        "name": "North Steps"
+      }
+    },
+    {
+      "id": "e_admin_north",
+      "source": "admin",
+      "target": "north",
+      "length_m": 180,
+      "tags": {
+        "surface": "concrete",
+        "wheelchair": "yes",
+        "curb_ramp": "yes",
+        "lit": "yes",
+        "tactile_paving": "yes",
+        "width_m": 1.8,
+        "incline_pct": 1,
+        "name": "North Entry Walk"
+      }
+    },
+    {
+      "id": "e_cafe_sports",
+      "source": "cafeteria",
+      "target": "sports",
+      "length_m": 220,
+      "tags": {
+        "surface": "gravel",
+        "wheelchair": null,
+        "lit": "no",
+        "tactile_paving": null,
+        "width_m": 1.3,
+        "incline_pct": 3,
+        "name": "Garden Track"
+      }
+    }
+  ]
+}

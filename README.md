@@ -1,0 +1,194 @@
+# AccessPath AI
+
+**Accessibility-aware navigation and real-world barrier intelligence.**
+
+AccessPath AI is a research-oriented starter for a navigation system that helps people find routes suited to their mobility and sensory needs. It combines an explainable accessibility-aware route planner, community barrier reports, and optional multimodal AI image analysis.
+
+> **Important safety notice:** This repository currently ships with a synthetic demonstration network. It is not a surveyed or verified map and must not be used for real-world navigation or emergency decisions. AI image analysis is advisory, can be wrong, and does not establish that a path is safe or accessible. Real deployments require verified local mapping, field testing with disabled users, accessibility specialists, and appropriate safety review.
+
+## What works in this starter
+
+- A FastAPI backend with a deterministic, profile-aware route planner.
+- Wheelchair, low-vision, and mobility-support routing profiles.
+- Explicitly inaccessible/blocked edges are excluded; unknown accessibility attributes are surfaced as uncertainty rather than silently treated as accessible.
+- A React + TypeScript interface with an interactive schematic demo map and an OpenStreetMap-backed view for imported geographic networks.
+- Community barrier reports with a pending/verified review lifecycle.
+- Optional Gemini multimodal image analysis to identify *possible* barriers in an uploaded photo. The user must review the result before submitting a report.
+- An OpenStreetMap pedestrian-network importer to create a starting graph for a selected area.
+- Tests for routing constraints and API behavior, Docker Compose, and GitHub Actions CI.
+
+## Architecture
+
+```text
+Web client (React + TypeScript)
+        |
+        | REST / JSON + image upload
+        v
+FastAPI API  -------------------- Gemini Vision API (optional)
+        |
+        +---- Route planner (Dijkstra + accessibility penalties)
+        |
+        +---- Obstacle reports (SQLAlchemy)
+        |
+        +---- Network JSON (synthetic demo or imported OSM)
+        |
+        v
+SQLite for local development / PostgreSQL for deployment
+```
+
+The route engine is deterministic. The LLM is deliberately not allowed to invent routes or decide that a route is accessible. It can only provide a tentative visual description of a submitted image. Confirmed map changes are reviewed by a human.
+
+## Quick start (Windows PowerShell)
+
+### 1. Backend
+
+```powershell
+cd accesspath-ai\backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+Copy-Item ..\.env.example ..\.env
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+API docs: <http://127.0.0.1:8000/docs>
+
+### 2. Frontend (new terminal)
+
+```powershell
+cd accesspath-ai\frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>.
+
+### 3. Optional AI image analysis
+
+Add a Gemini API key to the root `.env` file:
+
+```env
+GEMINI_API_KEY=your_key_here
+GEMINI_MODEL=gemini-helium
+```
+
+Restart the backend. Without a key, the route planner and manual barrier reporting still work; the vision endpoint returns a clear `503` response.
+
+### 4. Optional Docker Compose
+
+From the repository root:
+
+```bash
+docker compose up --build
+```
+
+- Frontend: <http://localhost:5173>
+- Backend: <http://localhost:8000>
+- API docs: <http://localhost:8000/docs>
+
+Docker Compose uses PostgreSQL. Local non-Docker development defaults to SQLite.
+
+## OSM pedestrian network import
+
+The repository contains a script that downloads pedestrian-access ways from the OpenStreetMap Overpass API and converts them into the JSON graph used by the route planner.
+
+```powershell
+cd accesspath-ai\backend
+python scripts/import_osm.py --bbox 17.42 78.40 17.45 78.45 --out app/data/local_network.json
+```
+
+The bounding box above is only an example. Choose a small area you are authorized to evaluate. Overpass services have usage limits; do not run the importer repeatedly or use it as a live production dependency. The web map uses the community OSM standard tile endpoint for development only; follow the tile usage policy and choose a suitable provider before production. After importing, configure:
+
+```env
+ACCESSPATH_NETWORK_PATH=app/data/local_network.json
+```
+
+The imported network is a **starting point only**. OpenStreetMap tags are incomplete and are not a guarantee of wheelchair accessibility. Field verification and user testing are mandatory before any real-world use. OSM data is available under the Open Database License; preserve attribution when redistributing maps or derived databases. See `docs/data-and-attribution.md`.
+
+## Push to GitHub
+
+After extracting the ZIP, open PowerShell in the `accesspath-ai` folder:
+
+```powershell
+git init
+git add .
+git commit -m "chore: initialize AccessPath AI"
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/accesspath-ai.git
+git push -u origin main
+```
+
+Create the empty GitHub repository first. Do not add a generated `.env` file or API keys to Git.
+
+## API overview
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Health check |
+| GET | `/api/meta` | Capabilities and demo-data warning |
+| GET | `/api/network` | Current network nodes and edges |
+| POST | `/api/routes/plan` | Compute an accessible route |
+| GET | `/api/reports` | List recent obstacle reports |
+| POST | `/api/reports` | Submit a pending obstacle report |
+| POST | `/api/reports/{id}/review` | Verify/reject a report (admin key required) |
+| POST | `/api/vision/analyze` | Analyze a barrier photo with Gemini (optional) |
+
+Interactive API documentation is available at `/docs`.
+
+## Review a report (operator-only)
+
+Set a long random `ADMIN_API_KEY` in the root `.env`. Then send a review request from an authenticated operator tool or API client:
+
+```bash
+curl -X POST http://localhost:8000/api/reports/1/review \
+  -H "Content-Type: application/json" \
+  -H "X-Admin-Key: $ADMIN_API_KEY" \
+  -d '{"status":"verified","review_note":"Confirmed by an authorized field review."}'
+```
+
+This starter does not include an admin console or user authentication. Do not expose the API publicly until proper authentication, authorization and abuse controls are implemented.
+
+## Route-planning behavior
+
+The route planner uses Dijkstra's algorithm with profile-specific edge costs and hard exclusions. It considers attributes such as:
+
+- stairs and step-free status;
+- wheelchair accessibility tags;
+- path surface and smoothness;
+- incline and width when available;
+- curb ramps, tactile paving, lighting and crossings;
+- verified reports of blocked paths or elevator outages.
+
+Missing attributes are treated as **unknown** and add uncertainty/cost. They are not upgraded to verified accessibility. The route response includes warnings and a coverage-style confidence indicator based on the data available; this is not a probability that the route is safe.
+
+## Project structure
+
+```text
+accesspath-ai/
+├── backend/
+│   ├── app/                 # FastAPI application, routing, reports, vision
+│   ├── scripts/             # OSM graph importer
+│   └── tests/               # Routing and API tests
+├── frontend/
+│   └── src/                 # React application and schematic network view
+├── docs/                    # Architecture, safety, data notes and roadmap
+├── .github/workflows/       # CI
+├── docker-compose.yml
+└── .env.example
+```
+
+## Before production
+
+This is a strong foundation, not a production-certified accessibility navigation service. Complete the roadmap in `docs/roadmap.md` before deploying for public use. In particular:
+
+1. Add authentication, role-based access control, report abuse protection and privacy controls.
+2. Add verified, timestamped accessibility surveys and data provenance.
+3. Add map-matching, turn-by-turn instructions and robust geospatial routing for imported networks.
+4. Add user testing with wheelchair users and people with visual impairments.
+5. Add monitoring, rate limiting, backups, migrations and a formal safety review.
+6. Keep the AI advisory; require human review for map changes and consequential actions.
+
+## License
+
+MIT for this starter code. OpenStreetMap data remains subject to the ODbL and its attribution requirements.
