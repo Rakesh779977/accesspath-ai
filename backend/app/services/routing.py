@@ -139,7 +139,7 @@ def _edge_assessment(
 
     steps = _as_bool(tags.get("steps"))
     if tags.get("highway") == "steps" or steps is True:
-        hard_exclude = profile in {"wheelchair", "mobility_support"}
+        hard_exclude = hard_exclude or profile in {"wheelchair", "mobility_support"}
         if not hard_exclude:
             multiplier *= 2.0
             warnings.append("A stair segment is included")
