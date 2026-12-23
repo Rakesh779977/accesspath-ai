@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { NetworkData, Profile, RouteResult } from '../types'
 
 interface Props {
@@ -10,16 +11,53 @@ interface Props {
   loading: boolean
   route: RouteResult | null
   error: string
+  locating: boolean
+  locationMessage: string
   onOrigin: (value: string) => void
   onDestination: (value: string) => void
   onProfile: (value: Profile) => void
   onAvoidUnlit: (value: boolean) => void
   onStrictUnknown: (value: boolean) => void
+  onUseCurrentLocation: () => void
   onPlan: () => void
 }
 
 export function RoutePlanner(props: Props) {
-  const { network, origin, destination, profile, avoidUnlit, strictUnknown, loading, route, error } = props
+  const {
+    network, origin, destination, profile, avoidUnlit, strictUnknown,
+    loading, route, error, locating, locationMessage,
+  } = props
+  const [speechStatus, setSpeechStatus] = useState('')
+
+  const hasGeographicNetwork = network.nodes.length > 0 && network.nodes.every(
+    (node) => typeof node.lat === 'number' && typeof node.lon === 'number',
+  )
+
+  useEffect(() => () => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+  }, [])
+
+  function speakDirections() {
+    if (!route) return
+    if (!('speechSynthesis' in window)) {
+      setSpeechStatus('Text-to-speech is not supported in this browser.')
+      return
+    }
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(route.instructions.join(' '))
+    utterance.lang = navigator.language || 'en-IN'
+    utterance.rate = 0.9
+    utterance.onend = () => setSpeechStatus('Finished reading the route description.')
+    utterance.onerror = () => setSpeechStatus('The browser could not read these directions aloud.')
+    setSpeechStatus('Reading the route description aloud.')
+    window.speechSynthesis.speak(utterance)
+  }
+
+  function stopSpeech() {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    setSpeechStatus('Spoken directions stopped.')
+  }
+
   return (
     <section className="panel route-panel" aria-labelledby="route-title">
       <div className="section-heading">
@@ -49,6 +87,15 @@ export function RoutePlanner(props: Props) {
           </select>
         </label>
       </div>
+      {hasGeographicNetwork && (
+        <div className="location-control">
+          <button className="location-button" type="button" onClick={props.onUseCurrentLocation} disabled={locating}>
+            {locating ? 'Finding a nearby mapped path…' : 'Use my current location'}
+          </button>
+          {locationMessage && <p className="location-message" role="status">{locationMessage}</p>}
+          <p className="tiny-note">Location is requested only after you select this button. The nearest-node match is approximate and is not precise GPS map matching.</p>
+        </div>
+      )}
       {profile === 'low_vision' && (
         <label className="check-row"><input type="checkbox" checked={avoidUnlit} onChange={(event) => props.onAvoidUnlit(event.target.checked)} /> Exclude paths tagged as unlit</label>
       )}
@@ -70,10 +117,16 @@ export function RoutePlanner(props: Props) {
           {route.warnings.length > 0 && (
             <div className="notice-list"><strong>Route limitations to review</strong><ul>{route.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></div>
           )}
+          <div className="voice-controls">
+            <button className="voice-button" type="button" onClick={speakDirections}>Read directions aloud</button>
+            <button className="voice-button secondary" type="button" onClick={stopSpeech}>Stop</button>
+          </div>
+          {speechStatus && <p className="location-message" role="status">{speechStatus}</p>}
           <details>
             <summary>Step-by-step route description</summary>
             <ol>{route.instructions.map((instruction, index) => <li key={`${index}-${instruction}`}>{instruction}</li>)}</ol>
           </details>
+          <p className="tiny-note">Spoken directions read this route description once. This is not continuous turn-by-turn guidance or off-route detection.</p>
         </div>
       )}
     </section>
