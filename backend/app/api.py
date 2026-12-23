@@ -46,6 +46,39 @@ def network():
     return payload
 
 
+@router.get("/places")
+def list_places(
+    q: str | None = Query(default=None, max_length=100),
+    category: str | None = Query(default=None, max_length=40),
+    linked_only: bool = True,
+    limit: int = Query(default=50, ge=1, le=200),
+):
+    """Search destinations bundled with the active network; no live geocoding is performed."""
+    allowed_categories = {
+        "healthcare", "toilets", "education", "community", "food_drink",
+        "transport", "visitor_destination", "leisure", "shopping",
+    }
+    if category is not None and category not in allowed_categories:
+        raise HTTPException(status_code=422, detail="Unsupported place category")
+    try:
+        places = get_network().get("places", [])
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=500, detail=f"Could not load route network: {exc}") from exc
+
+    search = (q or "").strip().casefold()
+    matches = []
+    for place in places:
+        if category and place["category"] != category:
+            continue
+        if linked_only and not place.get("route_node_id"):
+            continue
+        searchable = f'{place["name"]} {place["category"]} {place["subtype"]}'.casefold()
+        if search and search not in searchable:
+            continue
+        matches.append(place)
+    return matches[:limit]
+
+
 @router.get("/network/nearest")
 def nearest_network_node(
     lat: float = Query(ge=-90, le=90),
