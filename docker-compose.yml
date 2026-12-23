@@ -24,6 +24,7 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-helium}
       ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      VERIFIED_REPORT_MAX_AGE_HOURS: ${VERIFIED_REPORT_MAX_AGE_HOURS:-72}
     ports:
       - "8000:8000"
     depends_on:
