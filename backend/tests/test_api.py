@@ -124,3 +124,50 @@ def test_expired_verified_report_does_not_affect_route(client, session_factory):
     )
     assert response.status_code == 200
     assert "e_gate_court" in [edge["id"] for edge in response.json()["edges"]]
+
+
+def test_places_search_filters_by_query_category_and_link_status(client, monkeypatch):
+    import app.api
+
+    monkeypatch.setattr(
+        app.api,
+        "get_network",
+        lambda: {
+            "nodes": [{"id": "path-a", "name": "Path A"}],
+            "edges": [],
+            "places": [
+                {
+                    "id": "clinic-1", "name": "Central Clinic", "category": "healthcare",
+                    "subtype": "clinic", "lat": 17.0, "lon": 78.0,
+                    "route_node_id": "path-a", "connection_distance_m": 25.0,
+                    "connection_limit_m": 120.0, "location_kind": "point", "tags": {},
+                },
+                {
+                    "id": "toilet-1", "name": "Public Toilet", "category": "toilets",
+                    "subtype": "public_toilets", "lat": 17.0, "lon": 78.0,
+                    "route_node_id": None, "connection_distance_m": 500.0,
+                    "connection_limit_m": 120.0, "location_kind": "point", "tags": {},
+                },
+            ],
+        },
+    )
+
+    response = client.get("/api/places", params={"q": "clinic", "category": "healthcare"})
+    assert response.status_code == 200
+    assert [place["id"] for place in response.json()] == ["clinic-1"]
+
+    unlinked = client.get("/api/places", params={"category": "toilets", "linked_only": "false"})
+    assert unlinked.status_code == 200
+    assert [place["id"] for place in unlinked.json()] == ["toilet-1"]
+
+
+def test_places_endpoint_returns_empty_list_for_demo_network(client):
+    response = client.get("/api/places")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_places_endpoint_rejects_unknown_category(client):
+    response = client.get("/api/places", params={"category": "unknown"})
+    assert response.status_code == 422
+
