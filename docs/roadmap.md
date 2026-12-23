@@ -17,6 +17,8 @@
 - [ ] Add GeoJSON/MapLibre route geometry and full turn-by-turn geometry
 - [x] Add bounded nearest-node snapping for an explicitly shared current location (prototype; not map matching)
 - [x] Respect `oneway:foot` during OSM import and route planning
+- [x] Import a categorized public-destination catalogue from OSM nodes, ways and relations
+- [x] Search imported destinations by name/category and route through bounded approximate graph-node connectors
 - [ ] Expand pedestrian-network interpretation for crossings, kerbs, width, sidewalks and access restrictions
 - [ ] Add edge provenance, source timestamp and verification status
 - [ ] Add elevation data and grade profiles where trustworthy
