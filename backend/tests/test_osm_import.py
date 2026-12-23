@@ -104,3 +104,22 @@ def test_osm_import_supports_relation_places_and_unlinked_destinations():
     assert places["Remote Pharmacy"]["route_node_id"] is None
     assert places["Public Toilet"]["category"] == "toilets"
 
+
+def test_osm_import_classifies_bus_stops_as_transport():
+    elements = [
+        {"type": "node", "id": 1, "lat": 17.0, "lon": 78.0, "tags": {}},
+        {"type": "node", "id": 2, "lat": 17.0005, "lon": 78.0005, "tags": {}},
+        {"type": "way", "id": 20, "nodes": [1, 2], "tags": {"highway": "footway"}},
+        {
+            "type": "node", "id": 30, "lat": 17.0002, "lon": 78.0002,
+            "tags": {"highway": "bus_stop", "name": "Main Road Stop"},
+        },
+        {
+            "type": "node", "id": 31, "lat": 17.0003, "lon": 78.0003,
+            "tags": {"amenity": "bus_station", "name": "Bus Terminal"},
+        },
+    ]
+    places = {place["name"]: place for place in import_osm.build_graph(elements)["places"]}
+    assert places["Main Road Stop"]["category"] == "transport"
+    assert places["Bus Terminal"]["category"] == "transport"
+
