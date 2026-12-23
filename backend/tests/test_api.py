@@ -91,3 +91,36 @@ def test_nearest_network_node_rejects_far_snapping(client, monkeypatch):
         params={"lat": 18.0, "lon": 79.0, "max_distance_m": 100},
     )
     assert response.status_code == 422
+
+
+def test_expired_verified_report_does_not_affect_route(client, session_factory):
+    from datetime import datetime, timedelta, timezone
+
+    from app.models import ObstacleReport
+
+    db = session_factory()
+    try:
+        db.add(
+            ObstacleReport(
+                edge_id="e_gate_court",
+                category="blocked_path",
+                description="A previously verified temporary obstruction.",
+                status="verified",
+                reviewed_at=datetime.now(timezone.utc) - timedelta(hours=73),
+                review_note="Old field check; must expire.",
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    response = client.post(
+        "/api/routes/plan",
+        json={
+            "origin_id": "gate",
+            "destination_id": "sports",
+            "profile": "wheelchair",
+        },
+    )
+    assert response.status_code == 200
+    assert "e_gate_court" in [edge["id"] for edge in response.json()["edges"]]
