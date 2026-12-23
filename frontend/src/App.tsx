@@ -3,6 +3,7 @@ import { api } from './lib/api'
 import { NetworkMap } from './components/NetworkMap'
 import { RoutePlanner } from './components/RoutePlanner'
 import { ReportPanel } from './components/ReportPanel'
+import { ModerationPanel } from './components/ModerationPanel'
 import type { NetworkData, ObstacleReport, Profile, RouteResult, VisionResult } from './types'
 
 export default function App() {
@@ -19,6 +20,9 @@ export default function App() {
   const [planning, setPlanning] = useState(false)
   const [error, setError] = useState('')
   const [aiEnabled, setAiEnabled] = useState(false)
+  const [adminReviewEnabled, setAdminReviewEnabled] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const [locationMessage, setLocationMessage] = useState('')
 
   const selectedEdgeName = useMemo(() => network?.edges.find((edge) => edge.id === selectedEdge)?.tags.name, [network, selectedEdge])
 
@@ -31,6 +35,7 @@ export default function App() {
       .then(([networkData, meta]) => {
         setNetwork(networkData)
         setAiEnabled(meta.ai_vision_enabled)
+        setAdminReviewEnabled(meta.admin_review_enabled)
         if (networkData.nodes.length > 1) {
           setOrigin(networkData.nodes[0].id)
           setDestination(networkData.nodes[networkData.nodes.length - 2].id)
@@ -54,6 +59,34 @@ export default function App() {
     }
   }
 
+  function useCurrentLocation() {
+    if (!navigator.geolocation) {
+      setLocationMessage('This browser does not provide geolocation.')
+      return
+    }
+    setLocating(true)
+    setLocationMessage('Requesting your location…')
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        void api.nearestNode(position.coords.latitude, position.coords.longitude)
+          .then((match) => {
+            setOrigin(match.node.id)
+            setRoute(null)
+            setLocationMessage(`Start point set to ${match.node.name}, approximately ${Math.round(match.distance_m)} m from your location.`)
+          })
+          .catch((locationError: unknown) => {
+            setLocationMessage(locationError instanceof Error ? locationError.message : 'Could not match your location to the mapped network.')
+          })
+          .finally(() => setLocating(false))
+      },
+      (geoError) => {
+        setLocationMessage(geoError.message || 'Location permission was denied or unavailable.')
+        setLocating(false)
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
+    )
+  }
+
   async function submitReport(payload: { edge_id: string | null; category: string; description: string }) {
     await api.createReport(payload)
     await refreshReports()
@@ -61,6 +94,11 @@ export default function App() {
 
   async function analyze(file: File): Promise<VisionResult> {
     return api.analyzeImage(file)
+  }
+
+  async function moderateReport(id: number, status: 'verified' | 'rejected', note: string, adminKey: string) {
+    await api.reviewReport(id, status, note, adminKey)
+    await refreshReports()
   }
 
   if (loading) return <main className="loading-screen"><div className="brand-mark">A</div><p>Loading AccessPath AI…</p></main>
@@ -102,6 +140,7 @@ export default function App() {
               avoidUnlit={avoidUnlit} strictUnknown={strictUnknown} loading={planning} route={route} error={error}
               onOrigin={setOrigin} onDestination={setDestination} onProfile={setProfile}
               onAvoidUnlit={setAvoidUnlit} onStrictUnknown={setStrictUnknown} onPlan={() => void plan()}
+              onUseCurrentLocation={useCurrentLocation} locating={locating} locationMessage={locationMessage}
             />
           </aside>
         </section>
@@ -118,6 +157,7 @@ export default function App() {
             <p className="tiny-note">AI provider: Gemini. Add GEMINI_API_KEY to the root .env and restart the backend to enable image analysis.</p>
           </section>
         </section>
+        {adminReviewEnabled && <ModerationPanel reports={reports} onReview={moderateReport} />}
       </>}
 
       <section className="principles-section" id="principles">

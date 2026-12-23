@@ -48,6 +48,7 @@ export interface ObstacleReport {
   description: string
   status: string
   created_at: string
+  reviewed_at: string | null
   review_note: string | null
 }
 

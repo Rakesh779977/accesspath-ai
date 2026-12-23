@@ -87,3 +87,47 @@ footer { min-height: 90px; border-top: 1px solid #1e2d3d; display: flex; align-i
 .geo-map { width: 100%; height: 430px; border-radius: 10px; background: #101b2a; z-index: 1; }
 .leaflet-container { font-family: 'DM Sans', sans-serif; }
 @media (max-width: 720px) { .geo-map { height: 340px; } }
+
+
+/* Opt-in location, spoken route directions, and trusted report moderation */
+.location-control { margin: 2px 0 14px; }
+.location-button, .voice-button {
+  border: 1px solid #326454;
+  border-radius: 8px;
+  background: #15302f;
+  color: #9ce8d1;
+  padding: 9px 11px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.location-button:disabled, .voice-button:disabled { opacity: .55; cursor: not-allowed; }
+.location-message { color: #9ce8d1; font-size: 10px; line-height: 1.5; margin: 7px 0 0; }
+.voice-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+.voice-button.secondary { color: #b8c8d6; border-color: #3a4c5e; background: #172536; }
+.admin-key-input {
+  width: 100%;
+  border: 1px solid #31465b;
+  border-radius: 8px;
+  background: #0c1724;
+  color: #e6edf5;
+  padding: 11px 12px;
+  font-size: 12px;
+}
+.moderation-panel { margin: -45px 0 80px; }
+.moderation-list { border-top: 1px solid #2a3d4e; }
+.moderation-item { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid #243547; }
+.moderation-copy { min-width: 0; }
+.moderation-copy strong { font-size: 11px; text-transform: capitalize; }
+.moderation-copy p { margin: 5px 0; color: #a6b7c5; font-size: 11px; line-height: 1.5; }
+.moderation-copy span { color: #8195a7; font-size: 9px; }
+.moderation-actions { display: flex; align-items: flex-start; gap: 6px; flex-shrink: 0; }
+.review-approve, .review-reject { border: 0; border-radius: 7px; padding: 8px 10px; cursor: pointer; font-size: 10px; font-weight: 700; }
+.review-approve { background: #7de0c1; color: #09201d; }
+.review-reject { background: #4b2b30; color: #ffc1bf; }
+.review-approve:disabled, .review-reject:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 720px) {
+  .moderation-panel { margin: -35px 0 45px; }
+  .moderation-item { flex-direction: column; }
+  .moderation-actions { justify-content: flex-start; }
+}

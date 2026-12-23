@@ -1,0 +1,64 @@
+from app.services.network import _validate_network
+
+
+def test_valid_network_passes_validation():
+    payload = {
+        "metadata": {"name": "test", "synthetic": True},
+        "warnings": [],
+        "nodes": [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}],
+        "edges": [
+            {
+                "id": "ab",
+                "source": "a",
+                "target": "b",
+                "length_m": 12.5,
+                "tags": {},
+            }
+        ],
+    }
+    assert _validate_network(payload) is payload
+
+
+def test_duplicate_edge_ids_are_rejected():
+    payload = {
+        "metadata": {},
+        "nodes": [{"id": "a"}, {"id": "b"}],
+        "edges": [
+            {"id": "same", "source": "a", "target": "b", "length_m": 10},
+            {"id": "same", "source": "b", "target": "a", "length_m": 10},
+        ],
+    }
+    try:
+        _validate_network(payload)
+    except ValueError as exc:
+        assert "duplicate edge ID" in str(exc)
+    else:
+        raise AssertionError("Expected duplicate edge IDs to be rejected")
+
+
+def test_non_positive_edge_length_is_rejected():
+    payload = {
+        "metadata": {},
+        "nodes": [{"id": "a"}, {"id": "b"}],
+        "edges": [{"id": "ab", "source": "a", "target": "b", "length_m": 0}],
+    }
+    try:
+        _validate_network(payload)
+    except ValueError as exc:
+        assert "positive finite" in str(exc)
+    else:
+        raise AssertionError("Expected invalid edge length to be rejected")
+
+
+def test_partial_geographic_coordinates_are_rejected():
+    payload = {
+        "metadata": {},
+        "nodes": [{"id": "a", "lat": 17.0}, {"id": "b"}],
+        "edges": [],
+    }
+    try:
+        _validate_network(payload)
+    except ValueError as exc:
+        assert "both latitude and longitude" in str(exc)
+    else:
+        raise AssertionError("Expected incomplete geographic coordinates to be rejected")

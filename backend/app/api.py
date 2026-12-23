@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import hmac
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+import math
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -28,6 +30,7 @@ def meta():
     return {
         "project": "AccessPath AI",
         "ai_vision_enabled": bool(settings.gemini_api_key),
+        "admin_review_enabled": bool(settings.admin_api_key),
         "demo_network": settings.demo_network,
         "demo_warning": "Synthetic network data is illustrative and must not be used for real travel.",
         "profiles": ["wheelchair", "low_vision", "mobility_support", "standard_walking"],
@@ -43,6 +46,51 @@ def network():
     return payload
 
 
+@router.get("/network/nearest")
+def nearest_network_node(
+    lat: float = Query(ge=-90, le=90),
+    lon: float = Query(ge=-180, le=180),
+    max_distance_m: float = Query(default=250, gt=0, le=2000),
+):
+    """Snap an explicitly shared browser location to a nearby imported graph node."""
+    try:
+        payload = get_network()
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=500, detail=f"Could not load route network: {exc}") from exc
+
+    candidates = [
+        node for node in payload["nodes"]
+        if node.get("lat") is not None and node.get("lon") is not None
+    ]
+    if not candidates:
+        raise HTTPException(
+            status_code=422,
+            detail="The active network has no geographic coordinates. Import a local OSM graph first.",
+        )
+
+    def distance_to(node: dict) -> float:
+        lat1, lat2 = math.radians(lat), math.radians(float(node["lat"]))
+        delta_lat = lat2 - lat1
+        delta_lon = math.radians(float(node["lon"]) - lon)
+        haversine = (
+            math.sin(delta_lat / 2) ** 2
+            + math.cos(lat1) * math.cos(lat2) * math.sin(delta_lon / 2) ** 2
+        )
+        return 6_371_000 * 2 * math.atan2(math.sqrt(haversine), math.sqrt(1 - haversine))
+
+    nearest = min(candidates, key=distance_to)
+    distance_m = round(distance_to(nearest), 1)
+    if distance_m > max_distance_m:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"The nearest mapped path junction is {distance_m} m away, "
+                f"outside the {max_distance_m:g} m snapping limit."
+            ),
+        )
+    return {"node": nearest, "distance_m": distance_m, "snapping_limit_m": max_distance_m}
+
+
 @router.post("/routes/plan")
 def create_route(request: RouteRequest, db: Session = Depends(get_db)):
     try:
@@ -51,8 +99,15 @@ def create_route(request: RouteRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=f"Could not load route network: {exc}") from exc
 
     known_edge_ids = {edge["id"] for edge in payload["edges"]}
+    report_cutoff = datetime.now(timezone.utc) - timedelta(
+        hours=max(1, settings.verified_report_max_age_hours)
+    )
     verified_reports = db.scalars(
-        select(ObstacleReport).where(ObstacleReport.status == "verified")
+        select(ObstacleReport).where(
+            ObstacleReport.status == "verified",
+            ObstacleReport.reviewed_at.is_not(None),
+            ObstacleReport.reviewed_at >= report_cutoff,
+        )
     ).all()
     edges_by_id = {edge["id"]: edge for edge in payload["edges"]}
     blocked_edge_ids = set()

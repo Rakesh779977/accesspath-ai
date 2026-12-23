@@ -55,3 +55,72 @@ def test_verified_blocked_report_changes_accessible_route(client):
         assert "e_gate_court" not in [edge["id"] for edge in route.json()["edges"]]
     finally:
         object.__setattr__(settings, "admin_api_key", previous_key)
+
+
+
+def test_nearest_network_node_snaps_explicit_coordinates(client, monkeypatch):
+    import app.api
+
+    monkeypatch.setattr(
+        app.api,
+        "get_network",
+        lambda: {
+            "nodes": [
+                {"id": "n1", "name": "Junction", "lat": 17.0, "lon": 78.0},
+                {"id": "n2", "name": "Other", "lat": 17.01, "lon": 78.01},
+            ],
+            "edges": [],
+        },
+    )
+    response = client.get("/api/network/nearest", params={"lat": 17.0001, "lon": 78.0001})
+    assert response.status_code == 200
+    assert response.json()["node"]["id"] == "n1"
+    assert response.json()["distance_m"] < 100
+
+
+def test_nearest_network_node_rejects_far_snapping(client, monkeypatch):
+    import app.api
+
+    monkeypatch.setattr(
+        app.api,
+        "get_network",
+        lambda: {"nodes": [{"id": "n1", "name": "Junction", "lat": 17.0, "lon": 78.0}], "edges": []},
+    )
+    response = client.get(
+        "/api/network/nearest",
+        params={"lat": 18.0, "lon": 79.0, "max_distance_m": 100},
+    )
+    assert response.status_code == 422
+
+
+def test_expired_verified_report_does_not_affect_route(client, session_factory):
+    from datetime import datetime, timedelta, timezone
+
+    from app.models import ObstacleReport
+
+    db = session_factory()
+    try:
+        db.add(
+            ObstacleReport(
+                edge_id="e_gate_court",
+                category="blocked_path",
+                description="A previously verified temporary obstruction.",
+                status="verified",
+                reviewed_at=datetime.now(timezone.utc) - timedelta(hours=73),
+                review_note="Old field check; must expire.",
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    response = client.post(
+        "/api/routes/plan",
+        json={
+            "origin_id": "gate",
+            "destination_id": "sports",
+            "profile": "wheelchair",
+        },
+    )
+    assert response.status_code == 200
+    assert "e_gate_court" in [edge["id"] for edge in response.json()["edges"]]

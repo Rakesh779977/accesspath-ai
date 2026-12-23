@@ -12,7 +12,9 @@ AccessPath AI is a research-oriented starter for a navigation system that helps 
 - Wheelchair, low-vision, and mobility-support routing profiles.
 - Explicitly inaccessible/blocked edges are excluded; unknown accessibility attributes are surfaced as uncertainty rather than silently treated as accessible.
 - A React + TypeScript interface with an interactive schematic demo map and an OpenStreetMap-backed view for imported geographic networks.
-- Community barrier reports with a pending/verified review lifecycle.
+- Explicit opt-in browser geolocation that snaps a shared position to a nearby node in an imported pedestrian graph (approximate snapping, not full map matching).
+- Browser text-to-speech for reading the planned route instructions once; it is not continuous turn-by-turn navigation.
+- Community barrier reports with a pending/verified/rejected review lifecycle, plus a basic operator review panel when `ADMIN_API_KEY` is configured.
 - Optional Gemini multimodal image analysis to identify *possible* barriers in an uploaded photo. The user must review the result before submitting a report.
 - An OpenStreetMap pedestrian-network importer to create a starting graph for a selected area.
 - Tests for routing constraints and API behavior, Docker Compose, and GitHub Actions CI.
@@ -106,20 +108,31 @@ ACCESSPATH_NETWORK_PATH=app/data/local_network.json
 
 The imported network is a **starting point only**. OpenStreetMap tags are incomplete and are not a guarantee of wheelchair accessibility. Field verification and user testing are mandatory before any real-world use. OSM data is available under the Open Database License; preserve attribution when redistributing maps or derived databases. See `docs/data-and-attribution.md`.
 
-## Push to GitHub
+## Contributing
 
-After extracting the ZIP, open PowerShell in the `accesspath-ai` folder:
+Clone the existing repository:
 
 ```powershell
-git init
-git add .
-git commit -m "chore: initialize AccessPath AI"
-git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/accesspath-ai.git
-git push -u origin main
+git clone https://github.com/Rakesh779977/accesspath-ai.git
+cd accesspath-ai
+git switch -c feature/my-change
 ```
 
-Create the empty GitHub repository first. Do not add a generated `.env` file or API keys to Git.
+After making changes, run the backend tests and frontend build, then push your branch:
+
+```powershell
+cd backend
+python -m pytest -q
+cd ../frontend
+npm ci
+npm run build
+cd ..
+git add .
+git commit -m "feat: describe your change"
+git push -u origin feature/my-change
+```
+
+Open a pull request against `main`. Do not commit a generated `.env` file or API keys.
 
 ## API overview
 
@@ -128,6 +141,7 @@ Create the empty GitHub repository first. Do not add a generated `.env` file or 
 | GET | `/api/health` | Health check |
 | GET | `/api/meta` | Capabilities and demo-data warning |
 | GET | `/api/network` | Current network nodes and edges |
+| GET | `/api/network/nearest` | Snap an explicitly shared location to a nearby node in an imported geographic graph |
 | POST | `/api/routes/plan` | Compute an accessible route |
 | GET | `/api/reports` | List recent obstacle reports |
 | POST | `/api/reports` | Submit a pending obstacle report |
@@ -138,7 +152,7 @@ Interactive API documentation is available at `/docs`.
 
 ## Review a report (operator-only)
 
-Set a long random `ADMIN_API_KEY` in the root `.env`. Then send a review request from an authenticated operator tool or API client:
+Set a long random `ADMIN_API_KEY` in the root `.env`. Verified temporary reports influence routing for 72 hours after review by default; configure `VERIFIED_REPORT_MAX_AGE_HOURS` for a different freshness window and re-check reports in the field before re-verifying them. Then send a review request from an authenticated operator tool or API client:
 
 ```bash
 curl -X POST http://localhost:8000/api/reports/1/review \
@@ -147,7 +161,7 @@ curl -X POST http://localhost:8000/api/reports/1/review \
   -d '{"status":"verified","review_note":"Confirmed by an authorized field review."}'
 ```
 
-This starter does not include an admin console or user authentication. Do not expose the API publicly until proper authentication, authorization and abuse controls are implemented.
+The web app includes a basic shared-key review panel, not a full admin console. The shared key is held in page memory and sent in the `X-Admin-Key` header. This is a prototype control only; it is not a substitute for authenticated user accounts, role-based access control, key rotation, audit trails, or abuse prevention. Do not expose the API publicly until those controls are implemented.
 
 ## Route-planning behavior
 
@@ -160,7 +174,7 @@ The route planner uses Dijkstra's algorithm with profile-specific edge costs and
 - curb ramps, tactile paving, lighting and crossings;
 - verified reports of blocked paths or elevator outages.
 
-Missing attributes are treated as **unknown** and add uncertainty/cost. They are not upgraded to verified accessibility. The route response includes warnings and a coverage-style confidence indicator based on the data available; this is not a probability that the route is safe.
+Missing attributes are treated as **unknown** and add uncertainty/cost. They are not upgraded to verified accessibility. Only verified reports reviewed within `VERIFIED_REPORT_MAX_AGE_HOURS` are used by route planning. The default is 72 hours so temporary reports are not treated as permanent barriers. The route response includes warnings and profile-specific mapped-attribute coverage; this is not a confidence score or a probability that a route is safe. For geographic networks, the planner can generate bearing-based route descriptions. Browser speech synthesis reads the description once; GPS tracking, off-route detection and continuous turn-by-turn guidance are not implemented.
 
 ## Project structure
 
@@ -184,9 +198,9 @@ This is a strong foundation, not a production-certified accessibility navigation
 
 1. Add authentication, role-based access control, report abuse protection and privacy controls.
 2. Add verified, timestamped accessibility surveys and data provenance.
-3. Add map-matching, turn-by-turn instructions and robust geospatial routing for imported networks.
+3. Replace nearest-node snapping with robust geospatial map matching, route geometry, off-route detection and continuous turn-by-turn guidance.
 4. Add user testing with wheelchair users and people with visual impairments.
-5. Add monitoring, rate limiting, backups, migrations and a formal safety review.
+5. Add monitoring, rate limiting, backups, database migrations, expiring/staleness-aware hazard verification and a formal safety review.
 6. Keep the AI advisory; require human review for map changes and consequential actions.
 
 ## License

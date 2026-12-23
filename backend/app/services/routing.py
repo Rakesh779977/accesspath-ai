@@ -37,6 +37,53 @@ PROFILE_CONFIG = {
 }
 
 
+PROFILE_COVERAGE_FIELDS = {
+    "wheelchair": (("wheelchair",), ("surface",), ("smoothness",), ("incline_pct", "incline"), ("width_m", "width"), ("curb_ramp",)),
+    "low_vision": (("lit",), ("tactile_paving",), ("crossing",), ("surface",), ("smoothness",)),
+    "mobility_support": (("surface",), ("smoothness",), ("incline_pct", "incline"), ("width_m", "width"), ("steps",)),
+    "standard_walking": (("surface",), ("smoothness",), ("foot",), ("lit",)),
+}
+
+
+def _known_attribute(tags: dict, aliases: tuple[str, ...]) -> bool:
+    for alias in aliases:
+        value = tags.get(alias)
+        if value is not None and not (isinstance(value, str) and value.strip().lower() in {"", "unknown", "unmapped"}):
+            return True
+    return False
+
+
+def _bearing(start: dict, end: dict) -> float | None:
+    if all(key in start and key in end for key in ("lat", "lon")):
+        lat1 = math.radians(float(start["lat"]))
+        lat2 = math.radians(float(end["lat"]))
+        delta_lon = math.radians(float(end["lon"]) - float(start["lon"]))
+        x = math.sin(delta_lon) * math.cos(lat2)
+        y = math.cos(lat1) * math.sin(lat2) - math.sin(lat1) * math.cos(lat2) * math.cos(delta_lon)
+        return (math.degrees(math.atan2(x, y)) + 360) % 360
+    if all(key in start and key in end for key in ("x", "y")):
+        dx = float(end["x"]) - float(start["x"])
+        dy = float(start["y"]) - float(end["y"])
+        return (math.degrees(math.atan2(dx, dy)) + 360) % 360
+    return None
+
+
+def _maneuver(incoming: float, outgoing: float) -> str:
+    delta = (outgoing - incoming + 540) % 360 - 180
+    if abs(delta) <= 30:
+        return "Continue straight"
+    if abs(delta) >= 150:
+        return "Turn around"
+    if delta > 0:
+        return "Bear right" if delta < 60 else "Turn right"
+    return "Bear left" if delta > -60 else "Turn left"
+
+
+def _cardinal(bearing: float) -> str:
+    directions = ("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
+    return directions[round(bearing / 45) % 8]
+
+
 class NoAccessibleRouteError(Exception):
     pass
 
@@ -92,15 +139,15 @@ def _edge_assessment(
 
     steps = _as_bool(tags.get("steps"))
     if tags.get("highway") == "steps" or steps is True:
-        hard_exclude = profile in {"wheelchair", "mobility_support"}
+        hard_exclude = hard_exclude or profile in {"wheelchair", "mobility_support"}
         if not hard_exclude:
             multiplier *= 2.0
             warnings.append("A stair segment is included")
         reasons.append("stairs")
 
-    if tags.get("access") == "no" or tags.get("foot") == "no":
+    if tags.get("access") in {"no", "private"} or tags.get("foot") in {"no", "private"}:
         hard_exclude = True
-        reasons.append("pedestrian access prohibited")
+        reasons.append("pedestrian access is prohibited or private")
 
     wheelchair = _as_bool(tags.get("wheelchair"))
     if profile == "wheelchair" and wheelchair is False:
@@ -241,8 +288,13 @@ def plan_route(
         length = max(float(edge.get("length_m", 1)), 1.0)
         cost = length * assessment["multiplier"]
         source, target = edge["source"], edge["target"]
-        adjacency[source].append((target, cost, edge))
-        adjacency[target].append((source, cost, edge))
+        oneway_foot = str((edge.get("tags") or {}).get("oneway_foot", "")).strip().lower()
+        if oneway_foot in {"-1", "reverse"}:
+            adjacency[target].append((source, cost, edge))
+        else:
+            adjacency[source].append((target, cost, edge))
+            if oneway_foot not in {"yes", "true", "1"}:
+                adjacency[target].append((source, cost, edge))
 
     distances = {origin_id: 0.0}
     previous: dict[str, tuple[str, dict]] = {}
@@ -283,28 +335,51 @@ def plan_route(
         warnings.append("Synthetic demo network: this route is illustrative and must not be used for travel")
 
     selected_tags = [edge.get("tags", {}) for edge in path_edges]
+    relevant_fields = PROFILE_COVERAGE_FIELDS[profile]
     known_count = sum(
-        1 for tags in selected_tags
-        if tags.get("surface") not in (None, "unknown")
-        and tags.get("wheelchair") is not None
-        and tags.get("lit") is not None
+        1
+        for tags in selected_tags
+        for aliases in relevant_fields
+        if _known_attribute(tags, aliases)
     )
-    data_coverage = round((known_count / len(path_edges)) * 100, 1) if path_edges else 0.0
+    total_fields = len(path_edges) * len(relevant_fields)
+    data_coverage = round((known_count / total_fields) * 100, 1) if total_fields else 0.0
     if data_coverage >= 80:
-        coverage_label = "More mapped attributes available"
+        coverage_label = "High mapped attribute coverage"
     elif data_coverage >= 40:
-        coverage_label = "Partial accessibility data"
+        coverage_label = "Partial mapped attribute coverage"
     else:
-        coverage_label = "Limited accessibility data"
+        coverage_label = "Limited mapped attribute coverage"
 
     distance = sum(float(edge.get("length_m", 0)) for edge in path_edges)
     speed = PROFILE_CONFIG[profile]["speed_m_min"]
     estimated_minutes = max(1, math.ceil(distance / speed))
+    warnings.append("Travel time is a heuristic estimate; crossings, delays and rest breaks are not modelled.")
     instructions = [f"Start at {nodes[origin_id]['name']}."]
-    for edge, node_id in zip(path_edges, path_nodes[1:], strict=True):
+    for index, edge in enumerate(path_edges):
+        source_node = nodes[path_nodes[index]]
+        target_node = nodes[path_nodes[index + 1]]
         tags = edge.get("tags", {})
-        name = tags.get("name") or nodes[node_id]["name"]
-        instructions.append(f"Continue for approximately {round(float(edge.get('length_m', 0)))} m toward {name}.")
+        name = tags.get("name") or target_node["name"]
+        segment_distance = round(float(edge.get("length_m", 0)))
+        outgoing = _bearing(source_node, target_node)
+        if index == 0:
+            if outgoing is None:
+                instruction = f"Follow {name} for approximately {segment_distance} m toward {target_node['name']}."
+            else:
+                instruction = (
+                    f"Head {_cardinal(outgoing)} along {name} for approximately "
+                    f"{segment_distance} m toward {target_node['name']}."
+                )
+        else:
+            previous_node = nodes[path_nodes[index - 1]]
+            incoming = _bearing(previous_node, source_node)
+            maneuver = _maneuver(incoming, outgoing) if incoming is not None and outgoing is not None else "Continue"
+            instruction = (
+                f"{maneuver} onto {name} and continue for approximately {segment_distance} m "
+                f"toward {target_node['name']}."
+            )
+        instructions.append(instruction)
     instructions.append(f"Arrive at {nodes[destination_id]['name']}.")
 
     return {

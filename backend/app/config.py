@@ -26,6 +26,7 @@ class Settings:
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-helium")
     max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "5"))
     admin_api_key: str | None = os.getenv("ADMIN_API_KEY") or None
+    verified_report_max_age_hours: int = int(os.getenv("VERIFIED_REPORT_MAX_AGE_HOURS", "72"))
 
     @property
     def resolved_network_path(self) -> Path:

@@ -16,10 +16,20 @@ AccessPath is an assistive technology research prototype. It must not be represe
 
 - Demo data is synthetic and must not be used to travel.
 - The OSM importer reads tags but does not independently validate their correctness.
-- No live GPS location, map matching, indoor positioning or turn-by-turn voice navigation is implemented yet.
+- Browser geolocation can be explicitly enabled by the user and snapped to the nearest imported graph node within a bounded radius. This is approximate nearest-node snapping, not map matching; it may select the wrong side of a road or an inaccessible entrance.
+- Browser text-to-speech can read the generated route description once. Continuous GPS tracking, off-route detection, indoor positioning and live turn-by-turn voice navigation are not implemented.
 - The image model can miss barriers or hallucinate; its confidence score is not calibrated.
 - Estimated time and route scoring are heuristic, not individualized safety assessments.
 
 ## Testing with participants
 
 Run compensated, consent-based usability sessions with people who use different mobility aids and sensory navigation strategies. Provide a non-AI fallback, a way to report incorrect route information, and a clear explanation of the prototype's limitations. Never ask participants to traverse an unverified route as part of a test.
+
+
+## Location and report review details
+
+- Location permission is requested only after the user activates the location control. Coordinates are sent to the API for a nearest-node lookup and are not stored by this prototype.
+- The nearest-node result is a graph-node approximation. It does not prove that the user can physically reach that node from their exact position.
+- Spoken instructions are a one-time narration of the planned route. Users should not rely on them as a navigation safety system.
+- The report review panel uses a shared operator API key. This is not user authentication or role-based access control and must not be exposed publicly without additional controls.
+- A verified report can become outdated when a temporary obstruction is removed or conditions change. Operators need a freshness/revalidation process before verified reports can safely drive route decisions.
