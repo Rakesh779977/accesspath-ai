@@ -77,7 +77,8 @@ def _validate_network(payload: dict) -> dict:
         place_ids.add(place_id)
         if not isinstance(place.get("name"), str) or not place["name"].strip():
             raise ValueError(f"Place {place_id} must have a non-empty name")
-        if place.get("category") not in allowed_categories:
+        category = place.get("category")
+        if not isinstance(category, str) or category not in allowed_categories:
             raise ValueError(f"Place {place_id} has an unsupported category")
         if not isinstance(place.get("subtype"), str) or not place["subtype"].strip():
             raise ValueError(f"Place {place_id} must have a subtype")
@@ -91,7 +92,9 @@ def _validate_network(payload: dict) -> dict:
             ):
                 raise ValueError(f"Place {place_id} has an invalid {coordinate} coordinate")
         route_node_id = place.get("route_node_id")
-        if route_node_id is not None and route_node_id not in node_ids:
+        if route_node_id is not None and (
+            not isinstance(route_node_id, str) or route_node_id not in node_ids
+        ):
             raise ValueError(f"Place {place_id} references an unknown route node")
         for field, allow_zero in (("connection_distance_m", True), ("connection_limit_m", False)):
             value = place.get(field)
