@@ -23,7 +23,7 @@ class Settings:
         if item.strip()
     )
     gemini_api_key: str | None = os.getenv("GEMINI_API_KEY") or None
-    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-helium)
     max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "5"))
     admin_api_key: str | None = os.getenv("ADMIN_API_KEY") or None
 
