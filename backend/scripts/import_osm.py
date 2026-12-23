@@ -122,7 +122,7 @@ def _build_places(
     places = []
     for element in elements:
         element_type = element.get("type")
-        if element_type not in {"node", "way"}:
+        if element_type not in {"node", "way", "relation"}:
             continue
         tags = element.get("tags") or {}
         classification = _classify_place(tags)
